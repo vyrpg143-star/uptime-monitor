@@ -1,0 +1,76 @@
+x-app: &app
+  image: uptime-monitor:local
+  environment: &app-env
+    DB_HOST: db
+    DB_NAME: uptime
+    DB_USER: uptime
+    DB_PASSWORD: ${DB_PASSWORD:?Copy .env.example to .env and set DB_PASSWORD}
+  networks: [backend]
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: uptime
+      MYSQL_USER: uptime
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Copy .env.example to .env and set DB_PASSWORD}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - db-data:/var/lib/mysql
+    networks: [backend]
+    healthcheck:
+      # Uses TCP: MySQL's temporary first-start server only listens on a socket.
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u uptime -e "SELECT 1" uptime']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    restart: unless-stopped
+
+  # Creates the tables, then exits.
+  init-db:
+    <<: *app
+    build: .
+    command: ["python", "-m", "app.init_db"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    <<: *app
+    ports:
+      # Only reachable from this computer, because the app has no login.
+      - "127.0.0.1:${WEB_PORT:-8000}:8000"
+    depends_on:
+      init-db: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  checker:
+    <<: *app
+    command: ["python", "-m", "app.checker"]
+    environment:
+      <<: *app-env
+      CHECK_INTERVAL_SECONDS: ${CHECK_INTERVAL_SECONDS:-60}
+      HEARTBEAT_FILE: /tmp/heartbeat
+    depends_on:
+      init-db: { condition: service_completed_successfully }
+    healthcheck:
+      # Unhealthy if no round of checks has finished in the last 10 minutes.
+      test: ["CMD", "python", "-c", "import os, time; assert time.time() - os.path.getmtime('/tmp/heartbeat') < 600"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+networks:
+  backend:
+
+volumes:
+  db-data:

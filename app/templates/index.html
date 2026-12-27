@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="60">
+  <title>Uptime Monitor</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+  <h1>Uptime Monitor</h1>
+  <p class="muted">{{ monitors | selectattr('status', 'equalto', 'up') | list | length }} of {{ monitors | length }} websites up</p>
+
+  <form class="add" method="post" action="{{ url_for('add_monitor') }}">
+    <label>Name <input name="name" maxlength="80" required value="{{ form.get('name', '') }}"></label>
+    <label class="grow">Address <input name="url" type="url" maxlength="500" placeholder="https://example.com" required value="{{ form.get('url', '') }}"></label>
+    <button>Add website</button>
+  </form>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+  {% for m in monitors %}
+  <article>
+    <span class="badge {{ m.status }}">{{ m.status | capitalize }}</span>
+    <div class="grow">
+      <h2>{{ m.name }}</h2>
+      <a href="{{ m.url }}" rel="noopener noreferrer">{{ m.url }}</a>
+      {% if m.error %}<p class="error">{{ m.error }}</p>{% endif %}
+    </div>
+    <dl>
+      <div><dt>Uptime (24h)</dt><dd>{{ '%.1f%%' | format(m.uptime_24h) if m.uptime_24h is not none else '–' }}</dd></div>
+      <div><dt>Response</dt><dd>{{ m.response_ms ~ ' ms' if m.response_ms is not none else '–' }}</dd></div>
+      <div><dt>HTTP code</dt><dd>{{ m.status_code or '–' }}</dd></div>
+    </dl>
+    <form method="post" action="{{ url_for('delete_monitor', monitor_id=m.id) }}">
+      <button class="quiet" aria-label="Delete {{ m.name }}">Delete</button>
+    </form>
+  </article>
+  {% else %}
+  <p class="empty">No websites yet. Add one above and its first result appears within a minute or so.</p>
+  {% endfor %}
+</main>
+</body>
+</html>
