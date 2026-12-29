@@ -1,7 +1,7 @@
 # Pipeline
 
-The pipeline is defined in [ci.yml](../.github/workflows/ci.yml) and has two jobs. `docker` starts
-only if `test` passes.
+The pipeline is defined in [ci.yml](../.github/workflows/ci.yml) and has three jobs. `docker` starts
+only if `test` and `terraform` pass.
 
 ## Job 1: test
 
@@ -10,7 +10,17 @@ only if `test` passes.
 | `ruff check .` | Finds mistakes and style problems without running the code |
 | `pytest` | Tests the app with a temporary database and no real network requests |
 
-## Job 2: docker
+## Job 2: terraform
+
+| Step | Purpose |
+|---|---|
+| `terraform fmt -check` | Fails if the files are not formatted |
+| `terraform validate` | Finds mistakes in the [AWS files](../deploy/) |
+| `terraform test` | Checks rules such as "the database is private", with a pretend AWS account |
+
+This job never signs in to AWS and creates nothing.
+
+## Job 3: docker
 
 | Step | Purpose |
 |---|---|
