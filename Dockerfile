@@ -3,6 +3,9 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv
 
+# Amazon's public certificates. Used only on AWS, to check that the database really is RDS.
+ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /etc/ssl/rds.pem
+
 # Copied before the code, so a code change does not reinstall every package.
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

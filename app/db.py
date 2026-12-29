@@ -53,5 +53,8 @@ def database_url():
 
 
 def make_engine(url=None):
+    # DB_SSL_CA turns on encryption and checks the server. Used on AWS, not in Docker Compose.
+    ca = os.getenv("DB_SSL_CA")
+    options = {"ssl": {"ca": ca}} if ca and not url else {}
     # pool_pre_ping replaces dead connections after a database restart.
-    return create_engine(url or database_url(), pool_pre_ping=True)
+    return create_engine(url or database_url(), pool_pre_ping=True, connect_args=options)

@@ -1,9 +1,11 @@
 import socket
 from datetime import timedelta
 
+import pymysql
 import pytest
 import requests
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app import checker
@@ -49,6 +51,25 @@ def test_readyz_fails_without_database(tmp_path):
     client = create_app(engine).test_client()
     assert client.get("/readyz").status_code == 503
     assert client.get("/healthz").status_code == 200
+
+
+@pytest.mark.parametrize("ca,expected", [(None, None), ("/ca.pem", {"ca": "/ca.pem"})])
+def test_database_encryption_setting(monkeypatch, ca, expected):
+    seen = {}
+
+    def connect(**params):
+        seen.update(params)
+        raise pymysql.err.OperationalError(2003, "no server")
+
+    monkeypatch.setattr(pymysql, "connect", connect)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("DB_SSL_CA", raising=False)
+    for name, value in {"DB_USER": "u", "DB_PASSWORD": "p", "DB_NAME": "n", "DB_SSL_CA": ca}.items():
+        if value:
+            monkeypatch.setenv(name, value)
+    with pytest.raises(OperationalError):
+        make_engine().connect()
+    assert seen.get("ssl") == expected
 
 
 def test_add_and_delete_monitor(client, engine):

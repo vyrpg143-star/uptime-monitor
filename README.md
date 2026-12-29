@@ -17,13 +17,15 @@ security scanning and image publishing.
 - [Run it](#run-it)
 - [Settings](#settings)
 - [Web addresses and API](#web-addresses-and-api)
+- [Run it on AWS](#run-it-on-aws)
 - [Pipeline](#pipeline)
 - [Run the tests](#run-the-tests)
 - [Project files](#project-files)
 - [Troubleshooting](#troubleshooting)
 - [Known limits](#known-limits)
+- [Related projects](#related-projects)
 
-More detail: [Architecture](docs/architecture.md) · [Pipeline](docs/pipeline.md)
+More detail: [Architecture](docs/architecture.md) · [Pipeline](docs/pipeline.md) · [AWS](deploy/README.md)
 
 ## Tools used
 
@@ -33,6 +35,7 @@ More detail: [Architecture](docs/architecture.md) · [Pipeline](docs/pipeline.md
 | Database | MySQL 8.4 |
 | Containers | Docker, Docker Compose |
 | CI/CD | GitHub Actions |
+| AWS (optional) | Terraform, ECS Fargate, RDS MySQL, ECR |
 | Image storage | GitHub Container Registry |
 | Quality and security | pytest, Ruff, Grype (through Anchore's scan action) |
 
@@ -130,11 +133,16 @@ Example from `/api/monitors`:
 
 `status` is `pending` until the first check finishes.
 
+## Run it on AWS
+
+Optional, and it **costs about $2 per day** while it runs. [deploy/](deploy/README.md) has the
+Terraform files, the steps, and how to remove everything.
+
 ## Pipeline
 
 ```mermaid
 flowchart LR
-    Push --> Test[Lint and unit tests] --> Build[Build image] --> Run[Run with MySQL]
+    Push --> Test[Lint, unit tests, Terraform checks] --> Build[Build image] --> Run[Run with MySQL]
     Run --> Restart[Restart and check data] --> Scan[Security scan] --> Publish[Publish image]
 ```
 
@@ -164,6 +172,7 @@ pytest
 │   ├── init_db.py           Creates the tables
 │   ├── templates/, static/  Page and styling
 ├── tests/test_app.py        Automated tests
+├── deploy/                  Terraform files for AWS
 ├── docs/                    Architecture and pipeline notes
 ├── .github/workflows/ci.yml Pipeline
 ├── Dockerfile               How the image is built
@@ -187,3 +196,10 @@ pytest
 - Websites are checked one after another. This suits a few dozen, not thousands.
 - Run only one `checker`, otherwise every website is checked twice.
 - Results older than 7 days are deleted.
+
+## Related projects
+
+| Project | What it shows |
+|---|---|
+| [AWS FinOps Auditor](https://github.com/vyrpg143-star/aws-finops-auditor) | Python automation on AWS: finds resources that cost money for nothing |
+| [EKS Platform](https://github.com/vyrpg143-star/eks-platform) | Terraform, Kubernetes and keyless deployment from GitHub Actions |
